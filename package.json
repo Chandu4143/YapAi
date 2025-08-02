@@ -1,0 +1,27 @@
+{
+  "name": "yapai-discord-bot",
+  "version": "1.0.0",
+  "description": "A Discord bot that uses Google's Gemini 1.5 Flash LLM to craft contextual replies",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "deploy-commands": "node src/deploy-commands.js",
+    "test": "vitest"
+  },
+  "keywords": ["discord", "bot", "ai", "gemini", "llm"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "@google/generative-ai": "^0.2.1",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "vitest": "^1.2.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
