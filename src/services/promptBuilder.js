@@ -76,9 +76,31 @@ function sanitizeInput(input) {
         sanitized += '...';
     }
 
-    // Remove potentially problematic characters but preserve Discord formatting
-    // Keep Discord markdown but remove other control characters
+    // Enhanced security: Remove potentially problematic characters but preserve Discord formatting
+    // Keep Discord markdown but remove other control characters and potential injection attempts
     sanitized = sanitized.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+    
+    // Security: Remove potential prompt injection patterns
+    const dangerousPatterns = [
+        /system\s*:/gi,
+        /assistant\s*:/gi,
+        /user\s*:/gi,
+        /\[INST\]/gi,
+        /\[\/INST\]/gi,
+        /<\|.*?\|>/gi,
+        /###\s*system/gi,
+        /###\s*assistant/gi,
+        /###\s*user/gi
+    ];
+    
+    dangerousPatterns.forEach(pattern => {
+        sanitized = sanitized.replace(pattern, '');
+    });
+    
+    // Security: Limit consecutive special characters to prevent pattern abuse
+    sanitized = sanitized.replace(/[!@#$%^&*()_+=\[\]{}|;':",./<>?`~]{10,}/g, (match) => {
+        return match.substring(0, 9);
+    });
 
     logger.debug('Input sanitized', {
         originalLength: input.length,

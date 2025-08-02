@@ -1,10 +1,50 @@
 import { logger } from '../utils/logger.js';
+import { isValidDiscordId, validateSecureInput } from '../utils/security.js';
 
 /**
  * Message service for handling Discord message interactions
  * Provides functionality to detect reply context, extract message content,
  * and handle various interaction scenarios
  */
+
+/**
+ * Rate limiting for user interactions to prevent abuse
+ */
+const userRateLimit = new Map();
+const RATE_LIMIT_WINDOW = 60000; // 1 minute
+const MAX_REQUESTS_PER_WINDOW = 10; // Max 10 requests per minute per user
+
+/**
+ * Check if user is rate limited
+ * @param {string} userId - Discord user ID
+ * @returns {boolean} True if user is rate limited
+ */
+function isRateLimited(userId) {
+    const now = Date.now();
+    const userRequests = userRateLimit.get(userId) || [];
+    
+    // Remove old requests outside the window
+    const recentRequests = userRequests.filter(timestamp => now - timestamp < RATE_LIMIT_WINDOW);
+    
+    // Update the user's request history
+    userRateLimit.set(userId, recentRequests);
+    
+    // Check if user has exceeded the limit
+    if (recentRequests.length >= MAX_REQUESTS_PER_WINDOW) {
+        logger.warn('User rate limited', {
+            userId,
+            requestCount: recentRequests.length,
+            windowMs: RATE_LIMIT_WINDOW
+        });
+        return true;
+    }
+    
+    // Add current request
+    recentRequests.push(now);
+    userRateLimit.set(userId, recentRequests);
+    
+    return false;
+}
 
 /**
  * Detects the context of a Discord interaction
@@ -131,6 +171,17 @@ function extractMessageContent(message) {
  * @returns {Promise<object>} Validation result with context and error information
  */
 async function validateMessageContext(interaction) {
+    // Security: Check rate limiting first
+    if (isRateLimited(interaction.user.id)) {
+        return {
+            isValid: false,
+            context: null,
+            targetContent: null,
+            userInput: null,
+            error: 'You are sending requests too quickly. Please wait a moment before trying again.'
+        };
+    }
+
     const context = detectInteractionContext(interaction);
     const result = {
         isValid: false,
@@ -180,7 +231,13 @@ async function validateMessageContext(interaction) {
         return result;
 
     } catch (error) {
-        logger.error('Error validating message context', error);
+        logger.error('Error validating message context', error, {
+            userId: interaction.user.id,
+            channelId: interaction.channelId,
+            guildId: interaction.guildId
+        });
+        
+        // Security: Don't expose internal error details to users
         result.error = 'An error occurred while processing your request. Please try again.';
         return result;
     }
